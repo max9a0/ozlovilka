@@ -175,6 +175,7 @@ async function loadServerState(){
   document.getElementById('status').textContent=status.backend==='online'?'● API ONLINE':'● OFFLINE';
   document.getElementById('mode').textContent=status.worker==='not_configured'?'NO ENGINE':String(status.hunt||'READY').toUpperCase();
   addEvent('Связь с backend установлена; движок Ozon Job: не подключён');
+  refreshOzonAuthStatus();
  }catch(e){addEvent('Backend недоступен: '+e.message);}
 }
 let ozonAuthPoller=null;
@@ -216,7 +217,7 @@ async function cancelOzonLogin(){
 async function refreshOzonAuthStatus(){
  try{
   const result=await apiRequest('/api/v1/ozon-auth/status');
-  const auth=result.auth;if(!auth)return;
+  const auth=result.auth;if(!auth){if(ozonAuthPoller){clearInterval(ozonAuthPoller);ozonAuthPoller=null;}return;}
   currentOzonJobId=auth.jobId;
   if(auth.state==='queued'||auth.state==='processing'){
    setOzonAuthStep('ozonActiveStep');setOzonAuthMessage('Официальное приложение выполняет вход…');
@@ -233,6 +234,7 @@ async function refreshOzonAuthStatus(){
    if(ozonAuthPoller){clearInterval(ozonAuthPoller);ozonAuthPoller=null;}
    setOzonAuthStep('ozonPhoneStep');setOzonAuthMessage(auth.message||'Вход не выполнен. Попробуй снова.');
   }
+ if(['queued','processing','otp_waiting','otp_submitted'].includes(auth.state)&&!ozonAuthPoller)ozonAuthPoller=setInterval(refreshOzonAuthStatus,2000);
  }catch(e){setOzonAuthMessage('Не удалось проверить статус входа: '+e.message);}
 }
 function startOzonAuthPolling(){
