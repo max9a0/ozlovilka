@@ -14,6 +14,10 @@ const HOST = process.env.HOST || "0.0.0.0";
 const BOT_TOKEN = process.env.BOT_TOKEN || "";
 const ANDROID_MANAGER_TOKEN = process.env.ANDROID_MANAGER_TOKEN || "";
 const DATABASE_PATH = process.env.DATABASE_PATH || "./data/ozlovilka.sqlite";
+const SESSION_COOKIE_NAME = process.env.SESSION_COOKIE_NAME || "ozlovilka_session";
+const SESSION_TTL_DAYS = Math.min(90, Math.max(1, Number(process.env.SESSION_TTL_DAYS || 30)));
+const SESSION_COOKIE_SAMESITE = (process.env.SESSION_COOKIE_SAMESITE || "Lax").toLowerCase();
+const SESSION_COOKIE_DOMAIN = process.env.SESSION_COOKIE_DOMAIN || "";
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "")
   .split(",").map((x) => x.trim()).filter(Boolean);
 
@@ -41,6 +45,16 @@ db.exec(`
     message TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS auth_sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    revoked_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id);
+  CREATE INDEX IF NOT EXISTS idx_auth_sessions_expiry ON auth_sessions(expires_at);
   CREATE TABLE IF NOT EXISTS android_instances (
     instance_id TEXT PRIMARY KEY,
     host_id TEXT NOT NULL,
@@ -63,10 +77,12 @@ db.exec(`
 
 app.use(helmet());
 app.use(cors({
+  credentials: true,
   origin(origin, callback) {
-    if (!origin || ALLOWED_ORIGINS.length === 0 || ALLOWED_ORIGINS.includes(origin)) {
-      return callback(null, true);
-    }
+    // Requests without an Origin header (for example, server-to-server health checks) are allowed.
+    // Browser origins must be explicitly allow-listed; never reflect arbitrary origins with cookies.
+    if (!origin) return callback(null, true);
+    if (ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
     return callback(new Error("Origin is not allowed"));
   }
 }));
@@ -110,17 +126,81 @@ function verifyTelegramInitData(initData) {
   }
 }
 
+function readCookie(req, name) {
+  const header = req.headers.cookie || "";
+  for (const part of header.split(";")) {
+    const index = part.indexOf("=");
+    if (index < 0) continue;
+    const key = part.slice(0, index).trim();
+    if (key !== name) continue;
+    try { return decodeURIComponent(part.slice(index + 1).trim()); } catch { return null; }
+  }
+  return null;
+}
+
+function hashSessionToken(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function sessionCookieOptions() {
+  const sameSite = ["lax", "strict", "none"].includes(SESSION_COOKIE_SAMESITE)
+    ? SESSION_COOKIE_SAMESITE : "lax";
+  return { sameSite, domain: SESSION_COOKIE_DOMAIN };
+}
+
+function setSessionCookie(res, token, maxAgeSeconds) {
+  const options = sessionCookieOptions();
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    "Path=/",
+    "HttpOnly",
+    "Secure",
+    `SameSite=${options.sameSite[0].toUpperCase()}${options.sameSite.slice(1)}`,
+    `Max-Age=${Math.max(0, maxAgeSeconds)}`
+  ];
+  if (options.domain) parts.push(`Domain=${options.domain}`);
+  res.append("Set-Cookie", parts.join("; "));
+}
+
+function clearSessionCookie(res) {
+  setSessionCookie(res, "", 0);
+}
+
 function requireTelegramUser(req, res, next) {
-  const initData = req.get("X-Telegram-Init-Data");
-  const user = verifyTelegramInitData(initData);
+  const token = readCookie(req, SESSION_COOKIE_NAME);
+  if (token) {
+    const now = new Date().toISOString();
+    const session = db.prepare(`
+      SELECT user_id AS userId, expires_at AS expiresAt
+      FROM auth_sessions
+      WHERE token_hash = ? AND revoked_at IS NULL
+    `).get(hashSessionToken(token));
+
+    if (session && session.expiresAt > now) {
+      // Cookie-authenticated writes require a trusted Mini App Origin (CSRF protection).
+      if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+        const origin = req.get("Origin");
+        if (!origin || !ALLOWED_ORIGINS.includes(origin)) {
+          return res.status(403).json({ ok: false, error: "untrusted_origin" });
+        }
+      }
+      db.prepare("UPDATE auth_sessions SET last_seen_at = ? WHERE token_hash = ?")
+        .run(now, hashSessionToken(token));
+      req.user = { id: session.userId, auth: "session" };
+      return next();
+    }
+  }
+
+  // Telegram initData remains a bootstrap/fallback path; it is validated server-side.
+  const user = verifyTelegramInitData(req.get("X-Telegram-Init-Data"));
   if (!user) {
     return res.status(401).json({
       ok: false,
-      error: "telegram_auth_required",
-      message: "Открой Mini App через Telegram. Данные авторизации отсутствуют или устарели."
+      error: "authentication_required",
+      message: "Открой OZLOVILKA через Telegram и обнови авторизацию."
     });
   }
-  req.user = user;
+  req.user = { ...user, auth: "telegram" };
   next();
 }
 
@@ -155,6 +235,46 @@ function validateSettings(value) {
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "ozlovilka-api", time: new Date().toISOString() });
+});
+
+// OZLOVILKA's own login session. This cookie authenticates only to OZLOVILKA,
+// not to Ozon Job. Telegram initData is exchanged for a random opaque session token.
+app.post("/api/v1/auth/session", (req, res) => {
+  if (ALLOWED_ORIGINS.length === 0 || !ALLOWED_ORIGINS.includes(req.get("Origin") || "")) {
+    return res.status(403).json({ ok: false, error: "origin_not_configured" });
+  }
+  const user = verifyTelegramInitData(req.get("X-Telegram-Init-Data"));
+  if (!user) return res.status(401).json({ ok: false, error: "telegram_auth_required" });
+
+  const token = crypto.randomBytes(32).toString("base64url");
+  const now = new Date();
+  const expires = new Date(now.getTime() + SESSION_TTL_DAYS * 86400000);
+  db.prepare(`
+    INSERT INTO auth_sessions (token_hash, user_id, expires_at, created_at, last_seen_at)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(hashSessionToken(token), user.id, expires.toISOString(), now.toISOString(), now.toISOString());
+
+  setSessionCookie(res, token, SESSION_TTL_DAYS * 86400);
+  res.json({
+    ok: true,
+    authenticated: true,
+    auth: "ozlovilka_session",
+    expiresAt: expires.toISOString()
+  });
+});
+
+app.get("/api/v1/auth/session", requireTelegramUser, (req, res) => {
+  res.json({ ok: true, authenticated: true, userId: req.user.id, auth: req.user.auth });
+});
+
+app.delete("/api/v1/auth/session", requireTelegramUser, (req, res) => {
+  const token = readCookie(req, SESSION_COOKIE_NAME);
+  if (token) {
+    db.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL")
+      .run(new Date().toISOString(), hashSessionToken(token));
+  }
+  clearSessionCookie(res);
+  res.json({ ok: true, authenticated: false, loggedOut: true });
 });
 
 app.get("/api/v1/status", requireTelegramUser, (req, res) => {
@@ -351,5 +471,8 @@ app.use((err, _req, res, _next) => {
 
 app.listen(PORT, HOST, () => {
   console.log(`OZLOVILKA API listening on ${HOST}:${PORT}`);
+  if (SESSION_COOKIE_SAMESITE === "None" && !ALLOWED_ORIGINS.length) {
+    console.warn("Cross-site cookies require an explicit ALLOWED_ORIGINS allow-list.");
+  }
   if (!BOT_TOKEN) console.warn("BOT_TOKEN is missing: Telegram-authenticated endpoints will reject requests.");
 });
