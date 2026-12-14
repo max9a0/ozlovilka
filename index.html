@@ -199,7 +199,7 @@ async function startOzonLogin(){
 }
 async function submitOzonOtp(){
  const code=document.getElementById('ozonOtp').value.trim();
- if(!/^\\d{4,8}$/.test(code)){setOzonAuthMessage('Введи код подтверждения из SMS.');return;}
+ if(!/^\d{4,8}$/.test(code)){setOzonAuthMessage('Введи код подтверждения из SMS.');return;}
  const button=document.getElementById('ozonOtpButton');button.disabled=true;
  try{
   await apiRequest('/api/v1/ozon-auth/otp',{method:'POST',body:JSON.stringify({code})});
