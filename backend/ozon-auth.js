@@ -9,7 +9,7 @@ function nowIso() {
 
 function normalizePhone(value) {
   const digits = String(value || "").replace(/\D/g, "");
-  if (digits.length < 10 || digits.length > 15) return null;
+  if (!(digits.length === 10 || (digits.length === 11 && (digits[0] === "7" || digits[0] === "8")))) return null;
   return digits;
 }
 
@@ -60,7 +60,7 @@ function registerOzonAuthRoutes(app, deps) {
     if (!phone) {
       return res.status(400).json({
         ok: false, error: "invalid_phone",
-        message: "Введи номер телефона в международном формате."
+        message: "Пока поддерживаются российские номера +7."
       });
     }
 
