@@ -8,11 +8,14 @@ This small Node.js agent registers one pre-provisioned Android instance and repo
 - Sends a heartbeat to the OZLOVILKA backend every 30 seconds.
 - Reports only `ready` or `offline`.
 
-## What it deliberately does not do
-- It does not install or launch Ozon Job.
-- It does not collect phone numbers, SMS codes, passwords, cookies, or app session data.
-- It does not inspect app screens or automate booking.
-- It does not bypass app protections or platform restrictions.
+The separate `ozon-login-worker.py` process can also run on this host. It launches the official Ozon Job app and enters a user's phone number and one-time code through UI Automator, without showing the device screen to the user. Setup is documented in [OZON_LOGIN.md](OZON_LOGIN.md).
+
+## Security boundary
+- The login worker interacts only with visible controls in the official app.
+- It does not read app-private storage, cookies, access tokens, or network traffic.
+- It does not bypass CAPTCHA, anti-bot checks, device checks, or rate limits.
+- It reports success only after detecting an authenticated app screen.
+- Shift monitoring and booking are not implemented by the login worker.
 
 ## Requirements
 - Linux host with Node.js 20+.
