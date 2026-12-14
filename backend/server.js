@@ -459,7 +459,20 @@ const ozonAuthTasks = new Map();
 function installOzonAuthRoutes(app, requireTelegramUser, requireAndroidManager) {
   const cleanExpired = () => {
     const cutoff = Date.now() - 10 * 60 * 1000;
-    for (const [id, task] of ozonAuthTasks) if (task.createdAt < cutoff || task.status === "cancelled") ozonAuthTasks.delete(id);
+    for (const [id, task] of ozonAuthTasks) {
+      if (task.createdAt < cutoff || task.status === "cancelled") {
+        task.code = null;
+        task.phone = null;
+        ozonAuthTasks.delete(id);
+        continue;
+      }
+      // Recover a task if the Android agent died after claiming it.
+      if ((task.status === "phone_assigned" || task.status === "code_assigned") &&
+          Date.now() - task.updatedAt > 90000) {
+        task.status = task.status === "phone_assigned" ? "queued" : "code_queued";
+        task.updatedAt = Date.now();
+      }
+    }
   };
   app.post("/api/v1/ozon-auth/request", requireTelegramUser, (req, res) => {
     cleanExpired();
@@ -503,7 +516,7 @@ function installOzonAuthRoutes(app, requireTelegramUser, requireAndroidManager) 
     if(!t) return res.json({ok:true,task:null});
     const task={id:t.id,type:t.status==="queued"?"enter_phone":"enter_sms_code"};
     if(task.type==="enter_phone") task.phone=t.phone;
-    if(task.type==="enter_sms_code") { task.code=t.code; t.code=null; }
+    if(task.type==="enter_sms_code") task.code=t.code;
     t.status=task.type==="enter_phone"?"phone_assigned":"code_assigned";
     t.updatedAt=Date.now();
     res.json({ok:true,task});
