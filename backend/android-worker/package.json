@@ -1,0 +1,16 @@
+{
+  "name": "ozlovilka-android-host-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Host-side Android emulator availability agent for OZLOVILKA",
+  "main": "agent.js",
+  "scripts": {
+    "start": "node agent.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7"
+  }
+}
