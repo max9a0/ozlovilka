@@ -454,6 +454,66 @@ app.put("/api/v1/settings", requireTelegramUser, (req, res) => {
   res.json({ ok: true, saved: true, updatedAt: now });
 });
 
+// Ozon Job login bridge: short-lived tasks are kept in process memory; OTPs are never written to SQLite or logs.
+const ozonAuthTasks = new Map();
+function installOzonAuthRoutes(app, requireTelegramUser, requireAndroidManager) {
+  const cleanExpired = () => {
+    const cutoff = Date.now() - 10 * 60 * 1000;
+    for (const [id, task] of ozonAuthTasks) if (task.createdAt < cutoff || task.status === "cancelled") ozonAuthTasks.delete(id);
+  };
+  app.post("/api/v1/ozon-auth/request", requireTelegramUser, (req, res) => {
+    cleanExpired();
+    const phone = String(req.body?.phone || "").replace(/[\\s()-]/g, "");
+    if (!/^\\+[1-9]\\d{7,14}$/.test(phone)) return res.status(400).json({ok:false,error:"invalid_phone",message:"Укажи номер в международном формате, например +79990000000."});
+    const id = crypto.randomUUID();
+    ozonAuthTasks.set(id, {id,userId:req.user.id,phone,status:"queued",createdAt:Date.now(),updatedAt:Date.now(),code:null});
+    res.status(202).json({ok:true,requestId:id,status:"queued"});
+  });
+  app.get("/api/v1/ozon-auth/status/:id", requireTelegramUser, (req,res) => {
+    const t=ozonAuthTasks.get(req.params.id);
+    if(!t || t.userId!==req.user.id) return res.status(404).json({ok:false,error:"request_not_found"});
+    res.json({ok:true,status:t.status,message:t.message||null});
+  });
+  app.post("/api/v1/ozon-auth/code/:id", requireTelegramUser, (req,res) => {
+    const t=ozonAuthTasks.get(req.params.id);
+    if(!t || t.userId!==req.user.id) return res.status(404).json({ok:false,error:"request_not_found"});
+    if(t.status!=="sms_required") return res.status(409).json({ok:false,error:"sms_not_requested"});
+    const code=String(req.body?.code||"").replace(/\\s/g,"");
+    if(!/^\\d{6}$/.test(code)) return res.status(400).json({ok:false,error:"invalid_code"});
+    t.code=code; t.status="code_queued"; t.updatedAt=Date.now();
+    res.status(202).json({ok:true,status:"code_sent_to_device"});
+  });
+  app.delete("/api/v1/ozon-auth/request/:id", requireTelegramUser, (req,res) => {
+    const t=ozonAuthTasks.get(req.params.id);
+    if(!t || t.userId!==req.user.id) return res.status(404).json({ok:false,error:"request_not_found"});
+    t.code=null; t.phone=null; t.status="cancelled";
+    res.json({ok:true,cancelled:true});
+  });
+  app.get("/internal/ozon-auth/next", requireAndroidManager, (_req,res) => {
+    cleanExpired();
+    const t=[...ozonAuthTasks.values()].find(x=>x.status==="queued"||x.status==="code_queued");
+    if(!t) return res.json({ok:true,task:null});
+    const task={id:t.id,type:t.status==="queued"?"enter_phone":"enter_sms_code"};
+    if(task.type==="enter_phone") task.phone=t.phone;
+    if(task.type==="enter_sms_code") { task.code=t.code; t.code=null; }
+    t.status=task.type==="enter_phone"?"phone_assigned":"code_assigned";
+    t.updatedAt=Date.now();
+    res.json({ok:true,task});
+  });
+  app.post("/internal/ozon-auth/result", requireAndroidManager, (req,res) => {
+    const t=ozonAuthTasks.get(String(req.body?.requestId||""));
+    if(!t) return res.status(404).json({ok:false,error:"request_not_found"});
+    const result=req.body?.result;
+    if(result==="sms_required") t.status="sms_required";
+    else if(result==="authenticated") { t.status="authenticated"; t.phone=null; t.code=null; }
+    else if(result==="invalid_code" || result==="failed") { t.status=result; t.code=null; t.message=String(req.body?.message||"Вход не выполнен").slice(0,160); }
+    else return res.status(400).json({ok:false,error:"invalid_result"});
+    t.updatedAt=Date.now();
+    res.json({ok:true,status:t.status});
+  });
+}
+installOzonAuthRoutes(app, requireTelegramUser, requireAndroidManager);
+
 app.post("/api/v1/hunt/start", requireTelegramUser, (_req, res) => {
   // Deliberately fail closed until an authorized Ozon Job adapter is implemented.
   res.status(409).json({
