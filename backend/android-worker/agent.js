@@ -23,15 +23,18 @@ if (!API_BASE || !MANAGER_TOKEN || !INSTANCE_ID || !HOST_ID || !ADB_SERIAL) {
 async function api(path, method = "GET", body) {
   const options = {
     method,
-    headers: { authorization: \`Bearer \${MANAGER_TOKEN}\` }
+    headers: {
+      authorization: `Bearer ${MANAGER_TOKEN}`,
+      "X-Android-Instance-Id": INSTANCE_ID
+    }
   };
   if (body !== undefined) {
     options.headers["content-type"] = "application/json";
     options.body = JSON.stringify(body);
   }
-  const response = await fetch(\`\${API_BASE}\${path}\`, options);
+  const response = await fetch(`${API_BASE}${path}`, options);
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(\`API \${response.status}: \${payload.error || "request_failed"}\`);
+  if (!response.ok) throw new Error(`API ${response.status}: ${payload.error || "request_failed"}`);
   return payload;
 }
 
@@ -55,8 +58,8 @@ async function adbOnline() {
 async function heartbeat() {
   const online = await adbOnline();
   const state = online ? "ready" : "offline";
-  await api(\`/internal/android/instances/\${encodeURIComponent(INSTANCE_ID)}/heartbeat\`, "POST", { state });
-  console.log(\`[\${new Date().toISOString()}] \${INSTANCE_ID}: \${state}\`);
+  await api(`/internal/android/instances/${encodeURIComponent(INSTANCE_ID)}/heartbeat`, "POST", { state });
+  console.log(`[${new Date().toISOString()}] ${INSTANCE_ID}: ${state}`);
 }
 
 function decodeXml(value) {
@@ -110,7 +113,7 @@ function findEdit(ui, purpose = "any") {
 
 function findButton(ui, pattern) {
   return ui.nodes.find(n => {
-    const value = \`\${n.text || ""} \${n["content-desc"] || ""}\`.trim();
+    const value = `${n.text || ""} ${n["content-desc"] || ""}`.trim();
     return n.center && n.enabled !== "false" && pattern.test(value);
   });
 }
