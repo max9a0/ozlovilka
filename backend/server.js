@@ -465,6 +465,8 @@ function installOzonAuthRoutes(app, requireTelegramUser, requireAndroidManager) 
     cleanExpired();
     const phone = String(req.body?.phone || "").replace(/[\s()-]/g, "");
     if (!/^\+[1-9]\d{7,14}$/.test(phone)) return res.status(400).json({ok:false,error:"invalid_phone",message:"Укажи номер в международном формате, например +79990000000."});
+    const assignment = db.prepare("SELECT instance_id FROM android_assignments WHERE user_id = ?").get(req.user.id);
+    if (!assignment) return res.status(409).json({ok:false,error:"android_instance_required",message:"Сначала выдели отдельную Android-среду для своего аккаунта."});
     const id = crypto.randomUUID();
     ozonAuthTasks.set(id, {id,userId:req.user.id,phone,status:"queued",createdAt:Date.now(),updatedAt:Date.now(),code:null});
     res.status(202).json({ok:true,requestId:id,status:"queued"});
@@ -489,9 +491,15 @@ function installOzonAuthRoutes(app, requireTelegramUser, requireAndroidManager) 
     t.code=null; t.phone=null; t.status="cancelled";
     res.json({ok:true,cancelled:true});
   });
-  app.get("/internal/ozon-auth/next", requireAndroidManager, (_req,res) => {
+  app.get("/internal/ozon-auth/next", requireAndroidManager, (req,res) => {
     cleanExpired();
-    const t=[...ozonAuthTasks.values()].find(x=>x.status==="queued"||x.status==="code_queued");
+    const instanceId = String(req.get("X-Android-Instance-Id") || "");
+    if (!instanceId) return res.status(400).json({ok:false,error:"android_instance_id_required"});
+    const t=[...ozonAuthTasks.values()].find(x => {
+      if (x.status !== "queued" && x.status !== "code_queued") return false;
+      const assignment = db.prepare("SELECT instance_id FROM android_assignments WHERE user_id = ?").get(x.userId);
+      return assignment && assignment.instance_id === instanceId;
+    });
     if(!t) return res.json({ok:true,task:null});
     const task={id:t.id,type:t.status==="queued"?"enter_phone":"enter_sms_code"};
     if(task.type==="enter_phone") task.phone=t.phone;
@@ -503,6 +511,11 @@ function installOzonAuthRoutes(app, requireTelegramUser, requireAndroidManager) 
   app.post("/internal/ozon-auth/result", requireAndroidManager, (req,res) => {
     const t=ozonAuthTasks.get(String(req.body?.requestId||""));
     if(!t) return res.status(404).json({ok:false,error:"request_not_found"});
+    const instanceId = String(req.get("X-Android-Instance-Id") || "");
+    const assignment = db.prepare("SELECT instance_id FROM android_assignments WHERE user_id = ?").get(t.userId);
+    if (!instanceId || !assignment || assignment.instance_id !== instanceId) {
+      return res.status(403).json({ok:false,error:"android_instance_assignment_mismatch"});
+    }
     const result=req.body?.result;
     if(result==="sms_required") t.status="sms_required";
     else if(result==="authenticated") { t.status="authenticated"; t.phone=null; t.code=null; }
