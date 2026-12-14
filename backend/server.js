@@ -463,8 +463,8 @@ function installOzonAuthRoutes(app, requireTelegramUser, requireAndroidManager) 
   };
   app.post("/api/v1/ozon-auth/request", requireTelegramUser, (req, res) => {
     cleanExpired();
-    const phone = String(req.body?.phone || "").replace(/[\\s()-]/g, "");
-    if (!/^\\+[1-9]\\d{7,14}$/.test(phone)) return res.status(400).json({ok:false,error:"invalid_phone",message:"Укажи номер в международном формате, например +79990000000."});
+    const phone = String(req.body?.phone || "").replace(/[\s()-]/g, "");
+    if (!/^\+[1-9]\d{7,14}$/.test(phone)) return res.status(400).json({ok:false,error:"invalid_phone",message:"Укажи номер в международном формате, например +79990000000."});
     const id = crypto.randomUUID();
     ozonAuthTasks.set(id, {id,userId:req.user.id,phone,status:"queued",createdAt:Date.now(),updatedAt:Date.now(),code:null});
     res.status(202).json({ok:true,requestId:id,status:"queued"});
@@ -478,8 +478,8 @@ function installOzonAuthRoutes(app, requireTelegramUser, requireAndroidManager) 
     const t=ozonAuthTasks.get(req.params.id);
     if(!t || t.userId!==req.user.id) return res.status(404).json({ok:false,error:"request_not_found"});
     if(t.status!=="sms_required") return res.status(409).json({ok:false,error:"sms_not_requested"});
-    const code=String(req.body?.code||"").replace(/\\s/g,"");
-    if(!/^\\d{6}$/.test(code)) return res.status(400).json({ok:false,error:"invalid_code"});
+    const code=String(req.body?.code||"").replace(/\s/g,"");
+    if(!/^\d{6}$/.test(code)) return res.status(400).json({ok:false,error:"invalid_code"});
     t.code=code; t.status="code_queued"; t.updatedAt=Date.now();
     res.status(202).json({ok:true,status:"code_sent_to_device"});
   });
