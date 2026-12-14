@@ -84,15 +84,28 @@ async function readUi() {
 }
 
 function visibleText(ui) {
-  return ui.nodes.map(n => [n.text, n["content-desc"]].filter(Boolean).join(" ")).filter(Boolean).join(" | ");
+  return ui.nodes.map(n => [n.text, n["content-desc"], n.hint].filter(Boolean).join(" ")).filter(Boolean).join(" | ");
 }
 
-function findEdit(ui) {
-  return ui.nodes.find(n =>
+function editableFields(ui) {
+  return ui.nodes.filter(n =>
     n.class === "android.widget.EditText" &&
     n.center &&
     n.enabled !== "false"
   );
+}
+
+function findEdit(ui, purpose = "any") {
+  const fields = editableFields(ui);
+  if (purpose === "phone") {
+    return fields.find(n => /(телефон|номер|phone)/i.test([n.text, n.hint, n["content-desc"]].filter(Boolean).join(" "))) ||
+      (fields.length === 1 ? fields[0] : null);
+  }
+  if (purpose === "code") {
+    return fields.find(n => /(код|code|sms|смс)/i.test([n.text, n.hint, n["content-desc"]].filter(Boolean).join(" "))) ||
+      (fields.length === 1 ? fields[0] : null);
+  }
+  return fields.length === 1 ? fields[0] : fields[0];
 }
 
 function findButton(ui, pattern) {
@@ -136,16 +149,16 @@ async function startPhoneLogin(task) {
   if (!(await adbOnline())) throw new Error("Android-устройство недоступно по ADB");
   await adb(["shell", "monkey", "-p", APP_PACKAGE, "1"], 15000);
 
-  let ui = await waitForUi(x => Boolean(findEdit(x)) || /Присоединиться/i.test(visibleText(x)), 30000);
-  if (!findEdit(ui)) {
+  let ui = await waitForUi(x => Boolean(findEdit(x, "phone")) || /Присоединиться/i.test(visibleText(x)), 30000);
+  if (!findEdit(ui, "phone")) {
     const join = findButton(ui, /^(Присоединиться|Войти|Начать)$/i);
     if (join) {
       await tap(join.center);
-      ui = await waitForUi(x => Boolean(findEdit(x)), 20000);
+      ui = await waitForUi(x => Boolean(findEdit(x, "phone")), 20000);
     }
   }
 
-  const field = findEdit(ui);
+  const field = findEdit(ui, "phone");
   if (!field) throw new Error("Не удалось безопасно определить поле телефона в Ozon Job; автоматический ввод остановлен");
   await tap(field.center);
   await enterText(task.phone);
@@ -164,14 +177,22 @@ async function startPhoneLogin(task) {
 
 async function submitSmsCode(task) {
   if (!(await adbOnline())) throw new Error("Android-устройство недоступно по ADB");
-  const ui = await waitForUi(x => Boolean(findEdit(x)), 12000);
+  const ui = await waitForUi(x => Boolean(findEdit(x, "code")) || editableFields(x).length >= 6, 12000);
   const text = visibleText(ui);
-  if (!findEdit(ui) || !/(код|sms|смс|сообщени)/i.test(text)) {
+  const fields = editableFields(ui);
+  if ((!findEdit(ui, "code") && fields.length < 6) || !/(код|sms|смс|сообщени)/i.test(text)) {
     throw new Error("Экран ввода кода не распознан; код не вводился");
   }
-  const field = findEdit(ui);
-  await tap(field.center);
-  await enterText(task.code);
+  if (fields.length >= 6) {
+    for (let i = 0; i < 6; i++) {
+      await tap(fields[i].center);
+      await enterText(task.code[i]);
+    }
+  } else {
+    const field = findEdit(ui, "code");
+    await tap(field.center);
+    await enterText(task.code);
+  }
   const afterInput = await readUi();
   const confirm = findButton(afterInput, /^(Подтвердить|Войти|Продолжить|Далее)$/i);
   if (confirm) await tap(confirm.center);
