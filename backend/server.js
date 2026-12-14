@@ -272,7 +272,7 @@ app.post("/internal/android/instances/register", requireAndroidManager, (req, re
       image_version = excluded.image_version,
       last_seen_at = excluded.last_seen_at,
       updated_at = excluded.updated_at,
-      state = CASE WHEN android_instances.state IN ('retired','quarantined') THEN android_instances.state ELSE 'ready' END
+      state = CASE WHEN android_instances.state IN ('retired','quarantined','assigned','running') THEN android_instances.state ELSE 'ready' END
   `).run(instanceId, hostId, typeof imageVersion === "string" ? imageVersion.slice(0, 80) : null, now, now, now);
   res.status(201).json({ ok: true, instanceId });
 });
