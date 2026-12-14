@@ -34,7 +34,7 @@ function telegramInitData(userId) {
 async function request(route, options = {}) {
   const headers = new Headers(options.headers || {});
   if (cookie) headers.set("cookie", cookie);
-  if (options.userWrite) headers.set("Origin", origin);
+  if (options.userWrite || options.telegramInit) headers.set("Origin", origin);
   if (options.telegramInit) headers.set("X-Telegram-Init-Data", options.telegramInit);
   if (options.manager) {
     headers.set("Authorization", \`Bearer \${managerToken}\`);
