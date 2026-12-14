@@ -189,17 +189,21 @@ function registerOzonAuthRoutes(app, deps) {
 
     const message = typeof req.body?.message === "string" ? req.body.message.slice(0, 180) : null;
     const now = nowIso();
-    const job = db.prepare("SELECT job_id AS jobId, user_id AS userId FROM ozon_auth_jobs WHERE job_id = ?")
+    const job = db.prepare("SELECT job_id AS jobId, user_id AS userId, state FROM ozon_auth_jobs WHERE job_id = ?")
       .get(req.params.jobId);
     if (!job) return res.status(404).json({ ok: false, error: "job_not_found" });
+    if (["authenticated", "failed", "cancelled"].includes(job.state)) {
+      return res.status(409).json({ ok: false, error: "job_already_finished" });
+    }
 
-    db.prepare(`
+    const update = db.prepare(`
       UPDATE ozon_auth_jobs
       SET state = ?, message = ?, updated_at = ?,
           phone = CASE WHEN ? IN ('authenticated','failed') THEN NULL ELSE phone END,
           otp_code = CASE WHEN ? IN ('authenticated','failed') THEN NULL ELSE otp_code END
-      WHERE job_id = ?
+      WHERE job_id = ? AND state IN ('processing','otp_waiting','otp_submitted')
     `).run(state, message, now, state, state, req.params.jobId);
+    if (!update.changes) return res.status(409).json({ ok: false, error: "job_state_conflict" });
 
     if (state === "authenticated") addEvent(job.userId, "Вход в Ozon Job подтверждён приложением");
     if (state === "failed") addEvent(job.userId, "Не удалось выполнить вход в Ozon Job");
