@@ -121,7 +121,7 @@ function saveSettings(){localStorage.setItem('ozlovilka_settings',JSON.stringify
 function apiHeaders(){return {'Content-Type':'application/json','X-Telegram-Init-Data':tg?.initData||''};}
 async function apiRequest(path,options={}){
  if(!API_BASE)throw new Error('API ещё не развёрнут');
- const response=await fetch(API_BASE.replace(/\\/$/,'')+path,{...options,headers:{...apiHeaders(),...(options.headers||{})}});
+ const response=await fetch(API_BASE+path,{...options,headers:{...apiHeaders(),...(options.headers||{})}});
  const data=await response.json().catch(()=>({}));
  if(!response.ok){const error=new Error(data.message||data.error||('HTTP '+response.status));error.status=response.status;error.data=data;throw error;}
  return data;
