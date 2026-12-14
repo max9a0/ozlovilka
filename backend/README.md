@@ -1,18 +1,42 @@
-# Backend — подготовка
+# OZLOVILKA Backend API
 
-Backend пока не развёрнут. Этот каталог зарезервирован для API и worker-сервиса.
+Node.js 20+ API scaffold. It stores per-user settings in SQLite and authenticates Mini App requests using Telegram's signed `initData`.
 
-## Планируемые интерфейсы
-- `GET /api/v1/status` — реальное состояние backend и worker.
-- `GET /api/v1/settings` — настройки текущего Telegram-пользователя.
-- `PUT /api/v1/settings` — сохранить фильтры.
-- `POST /api/v1/hunt/start` — запросить запуск охоты.
-- `POST /api/v1/hunt/stop` — остановить охоту.
-- `GET /api/v1/events` — журнал событий.
+## Local run
 
-## Важное
-До появления реального адаптера Ozon Job запуск охоты должен возвращать состояние `not_configured`, а не `running`.
+1. Install Node.js 20 or newer.
+2. Copy `.env.example` to `.env`.
+3. Set `BOT_TOKEN` to the token from BotFather. Never commit `.env`.
+4. Optionally set `ALLOWED_ORIGINS` to the exact GitHub Pages origin.
+5. Run:
 
-Telegram user ID проверяется на backend по валидированным данным Telegram Mini App. Нельзя доверять user ID, присланному клиентом без проверки подписи.
+```bash
+npm install
+npm start
+```
 
-Секреты и сессии не должны попадать в frontend, логи, Git или localStorage.
+Health check: `GET /health`.
+
+## API
+
+All `/api/v1/*` endpoints require the header `X-Telegram-Init-Data` containing the unmodified `Telegram.WebApp.initData` string. The backend validates its signature and freshness and derives the user ID from the signed Telegram payload. Never accept a client-supplied user ID.
+
+- `GET /api/v1/status` — backend, worker and hunt state.
+- `GET /api/v1/settings` — settings for the authenticated Telegram user.
+- `PUT /api/v1/settings` — save settings.
+- `POST /api/v1/hunt/start` — currently returns `409 not_configured`. No hunt is started.
+- `POST /api/v1/hunt/stop` — records stopped state.
+- `GET /api/v1/events` — latest 50 events.
+
+## Current safety boundary
+
+The Ozon Job adapter and worker are intentionally not implemented. The API does not collect phone numbers, SMS codes, passwords, cookies or session tokens. It does not claim that a shift was found or booked. Booking must only be reported after a real confirmation from a supported, authorized Ozon Job integration.
+
+## Deployment notes
+
+- Put the service behind HTTPS.
+- Keep `.env` and the SQLite database outside the public web root.
+- Set `TRUST_PROXY=true` only behind a trusted reverse proxy.
+- Restrict `ALLOWED_ORIGINS` to the Mini App origin.
+- Back up the database securely.
+- Do not expose port 3000 directly to the public internet without a reverse proxy/firewall.
