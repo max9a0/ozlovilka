@@ -75,7 +75,19 @@ db.exec(`
   );
 `);
 
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "https://telegram.org", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "https:"],
+      connectSrc: ["'self'"],
+      frameAncestors: ["'self'"]
+    }
+  },
+  crossOriginOpenerPolicy: false
+}));
 app.use(cors({
   credentials: true,
   origin(origin, callback) {
@@ -232,6 +244,11 @@ function validateSettings(value) {
       value.times.some((x) => !["day", "night"].includes(x))) return "invalid_times";
   return null;
 }
+
+app.get("/", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.sendFile(path.resolve(__dirname, "..", "index.html"));
+});
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "ozlovilka-api", time: new Date().toISOString() });
