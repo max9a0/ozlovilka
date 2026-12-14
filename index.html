@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -6,353 +5,149 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>OZLOVILKA</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-
-body{
- background:#101014;
- color:#fff;
- font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;
- min-height:100vh;
- padding:22px 18px 35px;
-}
-
-header{
- display:flex;
- justify-content:space-between;
- align-items:center;
- margin-bottom:28px;
-}
-
-.logo{
- font-size:25px;
- font-weight:900;
- letter-spacing:1px;
- color:#fff;
-}
-
+body{background:#101014;color:#fff;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;min-height:100vh;padding:22px 18px 35px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
+.logo{font-size:25px;font-weight:900;letter-spacing:1px;color:#fff}
 .logo span{color:#71f59b}
-
-.status{
- background:#193323;
- color:#71f59b;
- padding:7px 12px;
- border-radius:20px;
- font-size:11px;
- font-weight:800;
-}
-
-.card{
- background:#1c1c23;
- border:1px solid #292932;
- border-radius:19px;
- padding:19px;
- margin-bottom:14px;
-}
-
+.status{background:#292932;color:#aaaab5;padding:7px 12px;border-radius:20px;font-size:11px;font-weight:800}
+.card{background:#1c1c23;border:1px solid #292932;border-radius:19px;padding:19px;margin-bottom:14px}
 .label{font-size:12px;color:#92929e}
-
-.warehouse{
- font-size:28px;
- font-weight:850;
- margin:9px 0;
-}
-
-.details{
- font-size:13px;
- color:#aaaab5;
- line-height:1.6;
-}
-
-.divider{
- height:1px;
- background:#303039;
- margin:17px 0;
-}
-
-.counter{
- display:flex;
- justify-content:space-between;
- align-items:center;
-}
-
+.warehouse{font-size:28px;font-weight:850;margin:9px 0}
+.details{font-size:13px;color:#aaaab5;line-height:1.6}
+.divider{height:1px;background:#303039;margin:17px 0}
+.counter{display:flex;justify-content:space-between;align-items:center}
 .counter strong{font-size:22px}
 .green{color:#71f59b}
-
-.main-button{
- width:100%;
- height:55px;
- border:0;
- border-radius:14px;
- background:#71f59b;
- color:#101014;
- font-size:15px;
- font-weight:900;
- margin-top:18px;
-}
-
-.main-button.stop{
- background:#292932;
- color:#fff;
-}
-
-.grid{
- display:grid;
- grid-template-columns:1fr 1fr;
- gap:12px;
- margin-bottom:14px;
-}
-
-.stat{
- background:#1c1c23;
- border:1px solid #292932;
- border-radius:17px;
- padding:17px;
-}
-
+.main-button{width:100%;height:55px;border:0;border-radius:14px;background:#71f59b;color:#101014;font-size:15px;font-weight:900;margin-top:18px}
+.main-button.stop{background:#292932;color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.stat{background:#1c1c23;border:1px solid #292932;border-radius:17px;padding:17px}
 .stat-icon{font-size:21px;margin-bottom:12px}
 .stat-value{font-size:21px;font-weight:850}
 .stat-label{font-size:11px;color:#92929e;margin-top:5px}
-
-.section-title{
- font-size:16px;
- font-weight:800;
- margin:23px 0 13px;
-}
-
-.event{
- display:flex;
- gap:12px;
- align-items:flex-start;
- padding:12px 0;
- border-bottom:1px solid #303039;
-}
-
-.dot{
- width:8px;
- height:8px;
- border-radius:50%;
- background:#71f59b;
- margin-top:5px;
- flex-shrink:0;
-}
-
-.event-text{
- font-size:13px;
- color:#c5c5ce;
- line-height:1.5;
-}
-
-.event-time{
- font-size:10px;
- color:#777782;
- margin-top:3px;
-}
-
-.settings-row{
- display:flex;
- justify-content:space-between;
- gap:10px;
- padding:12px 0;
- border-bottom:1px solid #303039;
- font-size:13px;
-}
-
+.section-title{font-size:16px;font-weight:800;margin:23px 0 13px}
+.event{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #303039}
+.dot{width:8px;height:8px;border-radius:50%;background:#71f59b;margin-top:5px;flex-shrink:0}
+.event-text{font-size:13px;color:#c5c5ce;line-height:1.5}
+.event-time{font-size:10px;color:#777782;margin-top:3px}
+.settings-row{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #303039;font-size:13px}
 .settings-row span:first-child{color:#9999a5}
-.settings-row span:last-child{
- font-weight:700;
- text-align:right;
-}
-
-.footer{
- text-align:center;
- color:#64646f;
- font-size:10px;
- margin-top:25px;
-}
-
+.settings-row span:last-child{font-weight:700;text-align:right}
+.footer{text-align:center;color:#64646f;font-size:10px;margin-top:25px}
 button{cursor:pointer}
+.control-title{font-size:13px;font-weight:800;margin:17px 0 10px}
+.control-hint{font-size:11px;color:#92929e;margin-top:-5px;margin-bottom:12px;line-height:1.5}
+.choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choice{background:#25252e;border:1px solid #393943;color:#c9c9d1;border-radius:11px;padding:12px 9px;font-size:12px;font-weight:700;text-align:left;min-height:43px}
+.choice.active{background:#193323;border-color:#71f59b;color:#71f59b}
+.process-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.process{background:#25252e;border:1px solid #393943;color:#c9c9d1;border-radius:11px;padding:12px 10px;font-size:12px;font-weight:650;text-align:left;line-height:1.35;min-height:48px}
+.process.active{background:#193323;border-color:#71f59b;color:#71f59b}
+.select-all{width:100%;background:transparent;border:1px solid #71f59b;color:#71f59b;border-radius:10px;padding:11px;font-size:12px;font-weight:800;margin-bottom:10px}
+.selection-count{font-size:11px;color:#92929e;margin-top:10px}
 </style>
 </head>
-
 <body>
-
 <header>
  <div class="logo">OZ<span>LOVILKA</span></div>
  <div class="status" id="status">● OFFLINE</div>
 </header>
-
 <div class="card">
  <div class="label">АВТОМАТИЧЕСКАЯ ОХОТА</div>
-
  <div class="warehouse">Хоругвино</div>
-
- <div class="details">
-  Все доступные даты<br>
-  День и ночь · 9 и 12 часов<br>
-  Очередь + горящие смены
- </div>
-
+ <div class="details" id="summary">Все доступные даты<br>День и ночь · 9 и 12 часов<br>Очередь + горящие смены</div>
  <div class="divider"></div>
-
  <div class="counter">
-  <div>
-   <div class="label">УСПЕШНЫХ ЗАПИСЕЙ</div>
-   <strong id="counter">0 / 1</strong>
-  </div>
-
-  <div class="green" style="font-size:12px;font-weight:800" id="mode">
-   READY
-  </div>
+  <div><div class="label">УСПЕШНЫХ ЗАПИСЕЙ</div><strong id="counter">0 / 1</strong></div>
+  <div class="green" style="font-size:12px;font-weight:800" id="mode">READY</div>
  </div>
-
- <button class="main-button" id="huntButton" onclick="toggleHunt()">
-  ВКЛЮЧИТЬ ОХОТУ
- </button>
+ <button class="main-button" id="huntButton" onclick="toggleHunt()">ВКЛЮЧИТЬ ОХОТУ</button>
 </div>
-
 <div class="grid">
- <div class="stat">
-  <div class="stat-icon">◉</div>
-  <div class="stat-value green">FAST</div>
-  <div class="stat-label">РЕЖИМ ПОИСКА</div>
- </div>
-
- <div class="stat">
-  <div class="stat-icon">◎</div>
-  <div class="stat-value">1</div>
-  <div class="stat-label">ЛИМИТ ЗАПИСЕЙ</div>
- </div>
+ <div class="stat"><div class="stat-icon">◉</div><div class="stat-value green">FAST</div><div class="stat-label">РЕЖИМ ПОИСКА</div></div>
+ <div class="stat"><div class="stat-icon">◎</div><div class="stat-value">1</div><div class="stat-label">ЛИМИТ ЗАПИСЕЙ</div></div>
 </div>
-
-<div class="section-title">ПАРАМЕТРЫ ОХОТЫ</div>
-
+<div class="section-title">НАСТРОЙКИ ОХОТЫ</div>
 <div class="card">
- <div class="settings-row">
-  <span>Склад</span>
-  <span>Хоругвино</span>
+ <div class="settings-row"><span>Склад</span><span>Хоругвино</span></div>
+ <div class="settings-row"><span>График</span><span>Гибкий</span></div>
+ <div class="settings-row"><span>Даты</span><span>Любые</span></div>
+ <div class="settings-row"><span>Тип смен</span><span>Очередь + горящие</span></div>
+ <div class="settings-row"><span>Лимит</span><span>1 запись</span></div>
+ <div class="divider"></div>
+ <div class="control-title">ПРОЦЕССЫ</div>
+ <div class="control-hint">Выбери один или несколько процессов. Можно отметить все.</div>
+ <button class="select-all" onclick="selectAllProcesses()">ВЫБРАТЬ ВСЕ ПРОЦЕССЫ</button>
+ <div class="process-grid" id="processGrid"></div>
+ <div class="selection-count" id="processCount"></div>
+ <div class="divider"></div>
+ <div class="control-title">ДЛИТЕЛЬНОСТЬ СМЕНЫ</div>
+ <div class="choice-grid">
+  <button class="choice active" data-group="duration" data-value="9" onclick="toggleChoice(this)">9 часов</button>
+  <button class="choice active" data-group="duration" data-value="12" onclick="toggleChoice(this)">12 часов</button>
  </div>
-
- <div class="settings-row">
-  <span>График</span>
-  <span>Гибкий</span>
- </div>
-
- <div class="settings-row">
-  <span>Длительность</span>
-  <span>9 / 12 часов</span>
- </div>
-
- <div class="settings-row">
-  <span>Время</span>
-  <span>Любое</span>
- </div>
-
- <div class="settings-row">
-  <span>Даты</span>
-  <span>Любые</span>
- </div>
-
- <div class="settings-row">
-  <span>Тип смен</span>
-  <span>Все</span>
- </div>
-
- <div class="settings-row">
-  <span>Лимит</span>
-  <span>1 запись</span>
+ <div class="control-title">ВРЕМЯ СМЕНЫ</div>
+ <div class="choice-grid">
+  <button class="choice active" data-group="time" data-value="day" onclick="toggleChoice(this)">☀️ День<br>08:00–20:00</button>
+  <button class="choice active" data-group="time" data-value="night" onclick="toggleChoice(this)">🌙 Ночь<br>20:00–08:00</button>
  </div>
 </div>
-
 <div class="section-title">ПОСЛЕДНИЕ СОБЫТИЯ</div>
-
 <div class="card" id="events">
- <div class="event">
-  <div class="dot"></div>
-  <div>
-   <div class="event-text">OZLOVILKA готова к запуску</div>
-   <div class="event-time">Система создана</div>
-  </div>
- </div>
+ <div class="event"><div class="dot"></div><div><div class="event-text">OZLOVILKA готова к настройке</div><div class="event-time">Система создана</div></div></div>
 </div>
-
-<div class="footer">
- OZLOVILKA · AUTO HUNTER<br>
- Панель управления
-</div>
-
+<div class="footer">OZLOVILKA · AUTO HUNTER<br>Панель управления</div>
 <script>
-const tg = window.Telegram?.WebApp;
-
-if(tg){
- tg.ready();
- tg.expand();
- tg.setHeaderColor('#101014');
- tg.setBackgroundColor('#101014');
-}
-
-let hunting = false;
-
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();tg.setHeaderColor('#101014');tg.setBackgroundColor('#101014');}
+const processes=['Размещение','Подбор','Приемка','Упаковка','Сортировка крупного товара','Сортировка мелкого товара','Консолидация','Обработка проблемного товара','Производство непрофиль','Сортировка непрофиль','Погрузка и разгрузка','Инвентаризация','Возвраты','Подбор возвратов'];
+const defaults={processes:[...processes],durations:['9','12'],times:['day','night']};
+let settings;
+try{settings=JSON.parse(localStorage.getItem('ozlovilka_settings'))||defaults;}catch(e){settings={processes:[...processes],durations:['9','12'],times:['day','night']};}
+if(!settings||typeof settings!=='object')settings={processes:[...processes],durations:['9','12'],times:['day','night']};
+settings.processes=Array.isArray(settings.processes)?settings.processes.filter(x=>processes.includes(x)):[...processes];
+settings.durations=Array.isArray(settings.durations)?settings.durations.filter(x=>['9','12'].includes(x)):['9','12'];
+settings.times=Array.isArray(settings.times)?settings.times.filter(x=>['day','night'].includes(x)):['day','night'];
+if(!settings.durations.length)settings.durations=['9','12'];
+if(!settings.times.length)settings.times=['day','night'];
+let hunting=false;
+function saveSettings(){localStorage.setItem('ozlovilka_settings',JSON.stringify(settings));updateSummary();}
 function addEvent(message){
- const box = document.getElementById('events');
- const item = document.createElement('div');
- item.className = 'event';
-
- const dot = document.createElement('div');
- dot.className = 'dot';
-
- const content = document.createElement('div');
-
- const text = document.createElement('div');
- text.className = 'event-text';
- text.textContent = message;
-
- const time = document.createElement('div');
- time.className = 'event-time';
- time.textContent = new Date().toLocaleTimeString('ru-RU');
-
- content.append(text,time);
- item.append(dot,content);
- box.prepend(item);
+ const box=document.getElementById('events'),item=document.createElement('div'),dot=document.createElement('div'),content=document.createElement('div'),txt=document.createElement('div'),time=document.createElement('div');
+ item.className='event';dot.className='dot';txt.className='event-text';txt.textContent=message;time.className='event-time';time.textContent=new Date().toLocaleTimeString('ru-RU');content.append(txt,time);item.append(dot,content);box.prepend(item);
 }
-
+function renderProcesses(){
+ const grid=document.getElementById('processGrid');grid.innerHTML='';
+ processes.forEach(name=>{
+  const button=document.createElement('button');button.className='process'+(settings.processes.includes(name)?' active':'');button.textContent=(settings.processes.includes(name)?'✓ ':'')+name;
+  button.onclick=()=>{settings.processes=settings.processes.includes(name)?settings.processes.filter(x=>x!==name):[...settings.processes,name];renderProcesses();saveSettings();};grid.appendChild(button);
+ });
+ document.getElementById('processCount').textContent='Выбрано процессов: '+settings.processes.length+' из '+processes.length;
+}
+function selectAllProcesses(){settings.processes=settings.processes.length===processes.length?[]:[...processes];renderProcesses();saveSettings();}
+function toggleChoice(button){
+ const group=button.dataset.group,value=button.dataset.value,key=group==='duration'?'durations':'times';
+ if(settings[key].includes(value)){if(settings[key].length===1){addEvent('Оставь хотя бы один вариант '+(group==='duration'?'длительности':'времени'));return;}settings[key]=settings[key].filter(x=>x!==value);}
+ else settings[key].push(value);
+ renderChoices();saveSettings();
+}
+function renderChoices(){document.querySelectorAll('.choice').forEach(button=>{const key=button.dataset.group==='duration'?'durations':'times';button.classList.toggle('active',settings[key].includes(button.dataset.value));});}
+function updateSummary(){
+ const duration=settings.durations.length===2?'9 и 12 часов':settings.durations[0]+' часов';
+ const time=settings.times.length===2?'День и ночь':settings.times[0]==='day'?'День':'Ночь';
+ document.getElementById('summary').innerHTML='Все доступные даты<br>'+time+' · '+duration+'<br>Очередь + горящие смены';
+}
 function toggleHunt(){
- hunting = !hunting;
-
- const status = document.getElementById('status');
- const button = document.getElementById('huntButton');
- const mode = document.getElementById('mode');
-
- if(hunting){
-  status.textContent = '● ON';
-  status.style.background = '#193323';
-  status.style.color = '#71f59b';
-
-  button.textContent = 'ОСТАНОВИТЬ ОХОТУ';
-  button.classList.add('stop');
-
-  mode.textContent = 'ARMED';
-
-  addEvent('Охота включена в интерфейсе');
- }else{
-  status.textContent = '● OFFLINE';
-  status.style.background = '#292932';
-  status.style.color = '#aaaab5';
-
-  button.textContent = 'ВКЛЮЧИТЬ ОХОТУ';
-  button.classList.remove('stop');
-
-  mode.textContent = 'READY';
-
-  addEvent('Охота остановлена');
- }
-
- if(tg){
-  tg.HapticFeedback.impactOccurred('medium');
- }
+ if(!hunting&&settings.processes.length===0){addEvent('Выбери хотя бы один процесс перед запуском');return;}
+ hunting=!hunting;
+ const status=document.getElementById('status'),button=document.getElementById('huntButton'),mode=document.getElementById('mode');
+ if(hunting){status.textContent='● ON';status.style.background='#193323';status.style.color='#71f59b';button.textContent='ОСТАНОВИТЬ ОХОТУ';button.classList.add('stop');mode.textContent='ARMED';addEvent('Настройки охоты активированы в интерфейсе');}
+ else{status.textContent='● OFFLINE';status.style.background='#292932';status.style.color='#aaaab5';button.textContent='ВКЛЮЧИТЬ ОХОТУ';button.classList.remove('stop');mode.textContent='READY';addEvent('Охота остановлена');}
+ if(tg)tg.HapticFeedback.impactOccurred('medium');
 }
+renderProcesses();renderChoices();updateSummary();
 </script>
-
 </body>
 </html>
