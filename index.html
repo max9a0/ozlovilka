@@ -176,6 +176,8 @@ async function requestOzonLogin(){
  const phone=document.getElementById('ozonPhone').value.trim();
  const btn=document.getElementById('ozonRequest');btn.disabled=true;
  try{
+  const capacity=await apiRequest('/api/v1/android/allocate',{method:'POST'});
+  if(!capacity.allocated)throw new Error('Не удалось выделить отдельную Android-среду для аккаунта.');
   const result=await apiRequest('/api/v1/ozon-auth/request',{method:'POST',body:JSON.stringify({phone})});
   ozonLoginRequestId=result.requestId;
   document.getElementById('ozonAuthState').textContent='Запрос отправлен Android-инстансу. Ожидаем запуск официального приложения…';
