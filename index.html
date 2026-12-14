@@ -1,0 +1,358 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>OZLOVILKA</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+
+body{
+ background:#101014;
+ color:#fff;
+ font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+ min-height:100vh;
+ padding:22px 18px 35px;
+}
+
+header{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ margin-bottom:28px;
+}
+
+.logo{
+ font-size:25px;
+ font-weight:900;
+ letter-spacing:1px;
+ color:#fff;
+}
+
+.logo span{color:#71f59b}
+
+.status{
+ background:#193323;
+ color:#71f59b;
+ padding:7px 12px;
+ border-radius:20px;
+ font-size:11px;
+ font-weight:800;
+}
+
+.card{
+ background:#1c1c23;
+ border:1px solid #292932;
+ border-radius:19px;
+ padding:19px;
+ margin-bottom:14px;
+}
+
+.label{font-size:12px;color:#92929e}
+
+.warehouse{
+ font-size:28px;
+ font-weight:850;
+ margin:9px 0;
+}
+
+.details{
+ font-size:13px;
+ color:#aaaab5;
+ line-height:1.6;
+}
+
+.divider{
+ height:1px;
+ background:#303039;
+ margin:17px 0;
+}
+
+.counter{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+}
+
+.counter strong{font-size:22px}
+.green{color:#71f59b}
+
+.main-button{
+ width:100%;
+ height:55px;
+ border:0;
+ border-radius:14px;
+ background:#71f59b;
+ color:#101014;
+ font-size:15px;
+ font-weight:900;
+ margin-top:18px;
+}
+
+.main-button.stop{
+ background:#292932;
+ color:#fff;
+}
+
+.grid{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:12px;
+ margin-bottom:14px;
+}
+
+.stat{
+ background:#1c1c23;
+ border:1px solid #292932;
+ border-radius:17px;
+ padding:17px;
+}
+
+.stat-icon{font-size:21px;margin-bottom:12px}
+.stat-value{font-size:21px;font-weight:850}
+.stat-label{font-size:11px;color:#92929e;margin-top:5px}
+
+.section-title{
+ font-size:16px;
+ font-weight:800;
+ margin:23px 0 13px;
+}
+
+.event{
+ display:flex;
+ gap:12px;
+ align-items:flex-start;
+ padding:12px 0;
+ border-bottom:1px solid #303039;
+}
+
+.dot{
+ width:8px;
+ height:8px;
+ border-radius:50%;
+ background:#71f59b;
+ margin-top:5px;
+ flex-shrink:0;
+}
+
+.event-text{
+ font-size:13px;
+ color:#c5c5ce;
+ line-height:1.5;
+}
+
+.event-time{
+ font-size:10px;
+ color:#777782;
+ margin-top:3px;
+}
+
+.settings-row{
+ display:flex;
+ justify-content:space-between;
+ gap:10px;
+ padding:12px 0;
+ border-bottom:1px solid #303039;
+ font-size:13px;
+}
+
+.settings-row span:first-child{color:#9999a5}
+.settings-row span:last-child{
+ font-weight:700;
+ text-align:right;
+}
+
+.footer{
+ text-align:center;
+ color:#64646f;
+ font-size:10px;
+ margin-top:25px;
+}
+
+button{cursor:pointer}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div class="logo">OZ<span>LOVILKA</span></div>
+ <div class="status" id="status">● OFFLINE</div>
+</header>
+
+<div class="card">
+ <div class="label">АВТОМАТИЧЕСКАЯ ОХОТА</div>
+
+ <div class="warehouse">Хоругвино</div>
+
+ <div class="details">
+  Все доступные даты<br>
+  День и ночь · 9 и 12 часов<br>
+  Очередь + горящие смены
+ </div>
+
+ <div class="divider"></div>
+
+ <div class="counter">
+  <div>
+   <div class="label">УСПЕШНЫХ ЗАПИСЕЙ</div>
+   <strong id="counter">0 / 1</strong>
+  </div>
+
+  <div class="green" style="font-size:12px;font-weight:800" id="mode">
+   READY
+  </div>
+ </div>
+
+ <button class="main-button" id="huntButton" onclick="toggleHunt()">
+  ВКЛЮЧИТЬ ОХОТУ
+ </button>
+</div>
+
+<div class="grid">
+ <div class="stat">
+  <div class="stat-icon">◉</div>
+  <div class="stat-value green">FAST</div>
+  <div class="stat-label">РЕЖИМ ПОИСКА</div>
+ </div>
+
+ <div class="stat">
+  <div class="stat-icon">◎</div>
+  <div class="stat-value">1</div>
+  <div class="stat-label">ЛИМИТ ЗАПИСЕЙ</div>
+ </div>
+</div>
+
+<div class="section-title">ПАРАМЕТРЫ ОХОТЫ</div>
+
+<div class="card">
+ <div class="settings-row">
+  <span>Склад</span>
+  <span>Хоругвино</span>
+ </div>
+
+ <div class="settings-row">
+  <span>График</span>
+  <span>Гибкий</span>
+ </div>
+
+ <div class="settings-row">
+  <span>Длительность</span>
+  <span>9 / 12 часов</span>
+ </div>
+
+ <div class="settings-row">
+  <span>Время</span>
+  <span>Любое</span>
+ </div>
+
+ <div class="settings-row">
+  <span>Даты</span>
+  <span>Любые</span>
+ </div>
+
+ <div class="settings-row">
+  <span>Тип смен</span>
+  <span>Все</span>
+ </div>
+
+ <div class="settings-row">
+  <span>Лимит</span>
+  <span>1 запись</span>
+ </div>
+</div>
+
+<div class="section-title">ПОСЛЕДНИЕ СОБЫТИЯ</div>
+
+<div class="card" id="events">
+ <div class="event">
+  <div class="dot"></div>
+  <div>
+   <div class="event-text">OZLOVILKA готова к запуску</div>
+   <div class="event-time">Система создана</div>
+  </div>
+ </div>
+</div>
+
+<div class="footer">
+ OZLOVILKA · AUTO HUNTER<br>
+ Панель управления
+</div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+
+if(tg){
+ tg.ready();
+ tg.expand();
+ tg.setHeaderColor('#101014');
+ tg.setBackgroundColor('#101014');
+}
+
+let hunting = false;
+
+function addEvent(message){
+ const box = document.getElementById('events');
+ const item = document.createElement('div');
+ item.className = 'event';
+
+ const dot = document.createElement('div');
+ dot.className = 'dot';
+
+ const content = document.createElement('div');
+
+ const text = document.createElement('div');
+ text.className = 'event-text';
+ text.textContent = message;
+
+ const time = document.createElement('div');
+ time.className = 'event-time';
+ time.textContent = new Date().toLocaleTimeString('ru-RU');
+
+ content.append(text,time);
+ item.append(dot,content);
+ box.prepend(item);
+}
+
+function toggleHunt(){
+ hunting = !hunting;
+
+ const status = document.getElementById('status');
+ const button = document.getElementById('huntButton');
+ const mode = document.getElementById('mode');
+
+ if(hunting){
+  status.textContent = '● ON';
+  status.style.background = '#193323';
+  status.style.color = '#71f59b';
+
+  button.textContent = 'ОСТАНОВИТЬ ОХОТУ';
+  button.classList.add('stop');
+
+  mode.textContent = 'ARMED';
+
+  addEvent('Охота включена в интерфейсе');
+ }else{
+  status.textContent = '● OFFLINE';
+  status.style.background = '#292932';
+  status.style.color = '#aaaab5';
+
+  button.textContent = 'ВКЛЮЧИТЬ ОХОТУ';
+  button.classList.remove('stop');
+
+  mode.textContent = 'READY';
+
+  addEvent('Охота остановлена');
+ }
+
+ if(tg){
+  tg.HapticFeedback.impactOccurred('medium');
+ }
+}
+</script>
+
+</body>
+</html>
