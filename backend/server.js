@@ -12,6 +12,7 @@ const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
 const BOT_TOKEN = process.env.BOT_TOKEN || "";
+const ANDROID_MANAGER_TOKEN = process.env.ANDROID_MANAGER_TOKEN || "";
 const DATABASE_PATH = process.env.DATABASE_PATH || "./data/ozlovilka.sqlite";
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "")
   .split(",").map((x) => x.trim()).filter(Boolean);
@@ -39,6 +40,24 @@ db.exec(`
     user_id TEXT NOT NULL,
     message TEXT NOT NULL,
     created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS android_instances (
+    instance_id TEXT PRIMARY KEY,
+    host_id TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'ready'
+      CHECK (state IN ('provisioning','ready','assigned','running','stopping','cleanup','offline','error','quarantined','retired')),
+    image_version TEXT,
+    last_seen_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS android_assignments (
+    user_id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL UNIQUE REFERENCES android_instances(instance_id),
+    state TEXT NOT NULL DEFAULT 'assigned'
+      CHECK (state IN ('assigned','running','releasing','cleanup','error')),
+    assigned_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
   );
 `);
 
@@ -149,6 +168,127 @@ app.get("/api/v1/status", requireTelegramUser, (req, res) => {
     successfulBookings: 0,
     limit: 1
   });
+});
+
+// Android instance registry. User routes are Telegram-authenticated;
+// host registration/heartbeat routes require a separate server-side secret.
+function requireAndroidManager(req, res, next) {
+  const token = req.get("Authorization") || "";
+  if (!ANDROID_MANAGER_TOKEN || token !== `Bearer ${ANDROID_MANAGER_TOKEN}`) {
+    return res.status(401).json({ ok: false, error: "android_manager_auth_required" });
+  }
+  next();
+}
+
+app.get("/api/v1/android/status", requireTelegramUser, (req, res) => {
+  const row = db.prepare(`
+    SELECT a.instance_id AS instanceId, a.state AS assignmentState,
+           a.assigned_at AS assignedAt, i.state AS instanceState,
+           i.image_version AS imageVersion, i.last_seen_at AS lastSeenAt
+    FROM android_assignments a
+    JOIN android_instances i ON i.instance_id = a.instance_id
+    WHERE a.user_id = ?
+  `).get(req.user.id);
+  res.json({ ok: true, android: row || null });
+});
+
+app.post("/api/v1/android/allocate", requireTelegramUser, (req, res) => {
+  const existing = db.prepare(`
+    SELECT a.instance_id AS instanceId, a.state AS assignmentState,
+           i.state AS instanceState
+    FROM android_assignments a
+    JOIN android_instances i ON i.instance_id = a.instance_id
+    WHERE a.user_id = ?
+  `).get(req.user.id);
+  if (existing) return res.json({ ok: true, allocated: true, android: existing });
+
+  const now = new Date().toISOString();
+  const allocate = db.transaction(() => {
+    const free = db.prepare(`
+      SELECT instance_id FROM android_instances
+      WHERE state = 'ready'
+        AND instance_id NOT IN (SELECT instance_id FROM android_assignments)
+      ORDER BY created_at ASC LIMIT 1
+    `).get();
+    if (!free) return null;
+
+    db.prepare(`
+      INSERT INTO android_assignments (user_id, instance_id, state, assigned_at, updated_at)
+      VALUES (?, ?, 'assigned', ?, ?)
+    `).run(req.user.id, free.instance_id, now, now);
+    db.prepare(`
+      UPDATE android_instances SET state = 'assigned', updated_at = ?
+      WHERE instance_id = ? AND state = 'ready'
+    `).run(now, free.instance_id);
+    return free.instance_id;
+  });
+
+  const instanceId = allocate();
+  if (!instanceId) {
+    return res.status(503).json({
+      ok: false, allocated: false, error: "no_android_capacity",
+      message: "Свободной Android-среды пока нет. Новая среда автоматически не создавалась."
+    });
+  }
+  addEvent(req.user.id, "Выделена отдельная Android-среда");
+  res.status(201).json({
+    ok: true, allocated: true,
+    android: { instanceId, assignmentState: "assigned", instanceState: "assigned" }
+  });
+});
+
+app.post("/api/v1/android/release", requireTelegramUser, (req, res) => {
+  const assignment = db.prepare(
+    "SELECT instance_id FROM android_assignments WHERE user_id = ?"
+  ).get(req.user.id);
+  if (!assignment) return res.json({ ok: true, released: false, message: "Среда не назначена." });
+
+  const now = new Date().toISOString();
+  const release = db.transaction(() => {
+    db.prepare("DELETE FROM android_assignments WHERE user_id = ?").run(req.user.id);
+    // Released instances are quarantined until a host-side cleanup verifies data removal.
+    db.prepare(`
+      UPDATE android_instances SET state = 'quarantined', updated_at = ?
+      WHERE instance_id = ?
+    `).run(now, assignment.instance_id);
+  });
+  release();
+  addEvent(req.user.id, "Android-среда освобождена и отправлена на проверку очистки");
+  res.json({ ok: true, released: true, cleanupRequired: true });
+});
+
+app.post("/internal/android/instances/register", requireAndroidManager, (req, res) => {
+  const { instanceId, hostId, imageVersion } = req.body || {};
+  if (typeof instanceId !== "string" || !/^[a-zA-Z0-9._-]{3,100}$/.test(instanceId) ||
+      typeof hostId !== "string" || !/^[a-zA-Z0-9._-]{2,100}$/.test(hostId)) {
+    return res.status(400).json({ ok: false, error: "invalid_instance_registration" });
+  }
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO android_instances (instance_id, host_id, state, image_version, last_seen_at, created_at, updated_at)
+    VALUES (?, ?, 'ready', ?, ?, ?, ?)
+    ON CONFLICT(instance_id) DO UPDATE SET
+      host_id = excluded.host_id,
+      image_version = excluded.image_version,
+      last_seen_at = excluded.last_seen_at,
+      updated_at = excluded.updated_at,
+      state = CASE WHEN android_instances.state IN ('retired','quarantined') THEN android_instances.state ELSE 'ready' END
+  `).run(instanceId, hostId, typeof imageVersion === "string" ? imageVersion.slice(0, 80) : null, now, now, now);
+  res.status(201).json({ ok: true, instanceId });
+});
+
+app.post("/internal/android/instances/:id/heartbeat", requireAndroidManager, (req, res) => {
+  const now = new Date().toISOString();
+  const instance = db.prepare("SELECT state FROM android_instances WHERE instance_id = ?").get(req.params.id);
+  if (!instance) return res.status(404).json({ ok: false, error: "instance_not_found" });
+  if (["retired", "quarantined"].includes(instance.state)) {
+    return res.status(409).json({ ok: false, error: "instance_not_available", state: instance.state });
+  }
+  const nextState = ["ready", "assigned", "running", "offline", "error"].includes(req.body?.state)
+    ? req.body.state : instance.state;
+  db.prepare("UPDATE android_instances SET state = ?, last_seen_at = ?, updated_at = ? WHERE instance_id = ?")
+    .run(nextState, now, now, req.params.id);
+  res.json({ ok: true, instanceId: req.params.id, state: nextState, lastSeenAt: now });
 });
 
 app.get("/api/v1/settings", requireTelegramUser, (req, res) => {
