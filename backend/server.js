@@ -7,6 +7,7 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const Database = require("better-sqlite3");
+const { registerOzonAuthRoutes } = require("./ozon-auth");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -480,6 +481,8 @@ app.get("/api/v1/events", requireTelegramUser, (req, res) => {
   ).all(req.user.id);
   res.json({ ok: true, events: rows });
 });
+
+registerOzonAuthRoutes(app, { db, requireTelegramUser, requireAndroidManager, addEvent });
 
 app.use((err, _req, res, _next) => {
   console.error("API error:", err.message);
