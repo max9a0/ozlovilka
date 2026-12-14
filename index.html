@@ -228,7 +228,7 @@ async function refreshOzonAuthStatus(){
   }else if(auth.state==='authenticated'){
    if(ozonAuthPoller){clearInterval(ozonAuthPoller);ozonAuthPoller=null;}
    setOzonAuthStep('ozonPhoneStep');document.getElementById('ozonPhone').value='';
-   setOzonAuthMessage('✓ Ozon Job подключён. Приложение авторизовано в серверной среде.');
+   setOzonAuthMessage('✓ Вход в Ozon Job подтверждён. Подключение охоты на смены — следующий этап.');
    addEvent('Аккаунт Ozon Job подключён');
   }else if(auth.state==='failed'||auth.state==='cancelled'){
    if(ozonAuthPoller){clearInterval(ozonAuthPoller);ozonAuthPoller=null;}
