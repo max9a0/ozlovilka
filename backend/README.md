@@ -30,6 +30,10 @@ Protected API routes accept either this session cookie or valid Telegram initDat
 - `GET /api/v1/status` — backend, worker and hunt state.
 - `GET /api/v1/settings` — settings for the authenticated Telegram user.
 - `PUT /api/v1/settings` — save settings.
+- `POST /api/v1/ozon-auth/start` — queue a short-lived login job for the user's assigned Android instance.
+- `GET /api/v1/ozon-auth/status` — current Ozon Job login state.
+- `POST /api/v1/ozon-auth/otp` — deliver the user's one-time code to the worker; it is cleared after retrieval.
+- `DELETE /api/v1/ozon-auth` — cancel the current login job.
 - `POST /api/v1/hunt/start` — currently returns `409 not_configured`. No hunt is started.
 - `POST /api/v1/hunt/stop` — records stopped state.
 - `GET /api/v1/events` — latest 50 events.
@@ -47,3 +51,10 @@ The OZLOVILKA session cookie is only for logging in to this service. It is not a
 - For reliable iOS behavior, serve the Mini App and API under the same registrable domain (for example, `app.example.com` and `api.example.com`) and keep `SameSite=Lax`. A GitHub Pages frontend calling an unrelated API domain is cross-site; even with `SameSite=None; Secure`, iOS Safari may block third-party cookies.
 - Back up the database securely.
 - Do not expose port 3000 directly to the public internet without a reverse proxy/firewall.
+
+
+## Screenless Ozon Job login
+
+The experimental login flow is documented in [android-worker/OZON_LOGIN.md](android-worker/OZON_LOGIN.md). It requires an assigned Android instance and the separate Python UI Automator worker. It signs in through visible controls in the official app and does not extract cookies or access tokens. The flow has not been validated against a live device yet.
+
+**Important:** login is not the shift-hunting engine. `/api/v1/hunt/start` remains disabled until a separate supported shift-monitoring adapter is implemented and tested.
