@@ -284,8 +284,13 @@ app.post("/internal/android/instances/:id/heartbeat", requireAndroidManager, (re
   if (["retired", "quarantined"].includes(instance.state)) {
     return res.status(409).json({ ok: false, error: "instance_not_available", state: instance.state });
   }
-  const nextState = ["ready", "assigned", "running", "offline", "error"].includes(req.body?.state)
+  const requestedState = ["ready", "offline", "error"].includes(req.body?.state)
     ? req.body.state : instance.state;
+  // A host heartbeat must not erase a user's assignment.
+  const assignment = db.prepare("SELECT state FROM android_assignments WHERE instance_id = ?").get(req.params.id);
+  const nextState = assignment
+    ? (requestedState === "offline" || requestedState === "error" ? requestedState : "assigned")
+    : requestedState;
   db.prepare("UPDATE android_instances SET state = ?, last_seen_at = ?, updated_at = ? WHERE instance_id = ?")
     .run(nextState, now, now, req.params.id);
   res.json({ ok: true, instanceId: req.params.id, state: nextState, lastSeenAt: now });
