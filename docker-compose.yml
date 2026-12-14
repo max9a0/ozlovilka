@@ -1,0 +1,44 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      BOT_TOKEN: ${BOT_TOKEN:?Set BOT_TOKEN in .env}
+      ALLOWED_ORIGINS: https://${DOMAIN:?Set DOMAIN in .env}
+      DATABASE_PATH: /data/ozlovilka.sqlite
+      TRUST_PROXY: "true"
+      SESSION_COOKIE_NAME: ozlovilka_session
+      SESSION_TTL_DAYS: "30"
+      SESSION_COOKIE_SAMESITE: Lax
+      SESSION_COOKIE_DOMAIN: ""
+      ANDROID_MANAGER_TOKEN: ${ANDROID_MANAGER_TOKEN:-}
+    volumes:
+      - ozlovilka_data:/data
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  ozlovilka_data:
+  caddy_data:
+  caddy_config:
