@@ -14,10 +14,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm install
       - name: Check backend and Android agent
         run: |
           node --check backend/server.js
           node --check backend/android-worker/agent.js
+      - name: Run backend integration tests
+        working-directory: backend
+        run: npm test
       - name: Check Mini App inline JavaScript
         run: |
           python3 - <<'PY'
