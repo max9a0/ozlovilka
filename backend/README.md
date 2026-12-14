@@ -1,49 +1,50 @@
 # OZLOVILKA Backend API
 
-Node.js 20+ API scaffold. It stores per-user settings in SQLite, validates Telegram's signed `initData`, and can exchange it for an OZLOVILKA-owned HttpOnly session cookie.
+Node.js 20+ API for the Telegram Mini App. It validates Telegram `initData`, issues OZLOVILKA-owned session cookies, stores user settings and allocates pre-provisioned Android instances.
 
 ## Local run
 
 1. Install Node.js 20 or newer.
 2. Copy `.env.example` to `.env`.
 3. Set `BOT_TOKEN` to the token from BotFather. Never commit `.env`.
-4. Set `ALLOWED_ORIGINS` to the exact Mini App origin (required for browser cookie sessions).
-5. Configure `SESSION_COOKIE_*` values. Keep `SameSite=Lax` when the Mini App and API share the same site.
-6. Run:
-
-```bash
-npm install
-npm start
-```
+4. Set `ALLOWED_ORIGINS` to the exact Mini App origin.
+5. Configure `ANDROID_MANAGER_TOKEN` with a long random secret shared only with trusted Android host agents.
+6. Run `npm install` and `npm start`.
 
 Health check: `GET /health`.
 
-## API
+## Authentication
 
-Authentication bootstrap: `POST /api/v1/auth/session` accepts the unmodified `Telegram.WebApp.initData` in `X-Telegram-Init-Data`, validates it, and issues a random opaque OZLOVILKA session cookie. The cookie is `HttpOnly; Secure`; only its SHA-256 hash is stored in SQLite. It expires after `SESSION_TTL_DAYS` and can be revoked with `DELETE /api/v1/auth/session`. `GET /api/v1/auth/session` reports the current session.
+`POST /api/v1/auth/session` validates the unmodified Telegram `initData` from `X-Telegram-Init-Data` and issues an opaque OZLOVILKA HttpOnly session cookie. This cookie authenticates only to OZLOVILKA; it is not an Ozon cookie and does not authenticate to Ozon Job.
 
-Protected API routes accept either this session cookie or valid Telegram initData. Cookie-authenticated write requests require an allow-listed `Origin` as CSRF protection. Browser CORS credentials are enabled only for exact origins in `ALLOWED_ORIGINS`. Never accept a client-supplied user ID.
+## Android login bridge
 
-- `POST /api/v1/auth/session` — exchange validated Telegram identity for an OZLOVILKA session cookie.
-- `GET /api/v1/auth/session` — current authentication status.
-- `DELETE /api/v1/auth/session` — revoke current OZLOVILKA session.
-- `GET /api/v1/status` — backend, worker and hunt state.
-- `GET /api/v1/settings` — settings for the authenticated Telegram user.
-- `PUT /api/v1/settings` — save settings.
-- `POST /api/v1/hunt/start` — currently returns `409 not_configured`. No hunt is started.
-- `POST /api/v1/hunt/stop` — records stopped state.
-- `GET /api/v1/events` — latest 50 events.
+- `POST /api/v1/android/allocate` — allocate a pre-registered Android instance to the authenticated user.
+- `GET /api/v1/android/status` — show the user's assigned instance.
+- `POST /api/v1/ozon-auth/request` — queue the user's phone number for the assigned instance.
+- `GET /api/v1/ozon-auth/status/:id` — read the state of the user's own login request.
+- `POST /api/v1/ozon-auth/code/:id` — submit the six-digit code entered by the user.
+- `DELETE /api/v1/ozon-auth/request/:id` — cancel the login request.
+- `GET /internal/ozon-auth/next` and `POST /internal/ozon-auth/result` — private Android-agent task endpoints. Both require the manager token and the matching `X-Android-Instance-Id`; tasks are restricted to users assigned to that instance.
 
-## Current safety boundary
+Login tasks and one-time codes are short-lived in-memory data. The backend does not read SMS messages or extract Ozon cookies, tokens, or private app storage. The Android agent interacts only with visible controls in the official Ozon Job app and stops when the expected UI cannot be identified. Deploy the agent described in `backend/android-worker/README.md` on a host with ADB access.
 
-The OZLOVILKA session cookie is only for logging in to this service. It is not an Ozon cookie and does not authenticate to Ozon Job. The Ozon Job adapter and worker are intentionally not implemented. The API does not collect phone numbers, SMS codes, passwords, Ozon cookies or Ozon session tokens. It does not claim that a shift was found or booked. Booking must only be reported after a real confirmation from a supported, authorized Ozon Job integration.
+## Hunt engine status
 
-## Deployment notes
+- `GET /api/v1/status` — backend and hunt state.
+- `GET /api/v1/settings` / `PUT /api/v1/settings` — user filters.
+- `POST /api/v1/hunt/start` — deliberately returns `409 ozon_job_adapter_not_configured` until a real shift-discovery and booking adapter exists.
+- `POST /api/v1/hunt/stop` — stop state.
+- `GET /api/v1/events` — latest user events.
+
+**Important:** implementing phone/SMS login does not by itself provide shift data or booking. The hunt engine is still not implemented and the app must not claim that a shift was found or booked without a real confirmation.
+
+## Deployment
 
 - Put the service behind HTTPS.
-- Keep `.env` and the SQLite database outside the public web root.
+- Keep `.env` and SQLite outside the public web root.
 - Set `TRUST_PROXY=true` only behind a trusted reverse proxy.
-- Restrict `ALLOWED_ORIGINS` to the exact Mini App origin; an empty list disables browser-origin cookie login.
-- For reliable iOS behavior, serve the Mini App and API under the same registrable domain (for example, `app.example.com` and `api.example.com`) and keep `SameSite=Lax`. A GitHub Pages frontend calling an unrelated API domain is cross-site; even with `SameSite=None; Secure`, iOS Safari may block third-party cookies.
-- Back up the database securely.
-- Do not expose port 3000 directly to the public internet without a reverse proxy/firewall.
+- Restrict `ALLOWED_ORIGINS` to the exact Mini App origin.
+- Prefer serving the Mini App and API from the same registrable domain for iOS cookie reliability.
+- Register one isolated Android instance per concurrent user; do not share an emulator between accounts.
+- Back up the database securely and never expose the Android manager token to the Mini App.
