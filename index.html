@@ -57,7 +57,7 @@ button{cursor:pointer}
 <div class="card">
  <div class="label">АВТОМАТИЧЕСКАЯ ОХОТА</div>
  <div class="warehouse">Хоругвино</div>
- <div class="details" id="summary">Все доступные даты<br>День и ночь · 9 и 12 часов<br>Очередь + горящие смены</div>
+ <div class="details" id="summary">Все доступные даты<br>День и ночь · 12 часов<br>Очередь + горящие смены</div>
  <div class="divider"></div>
  <div class="counter">
   <div><div class="label">УСПЕШНЫХ ЗАПИСЕЙ</div><strong id="counter">0 / 1</strong></div>
@@ -85,7 +85,9 @@ button{cursor:pointer}
  <div class="divider"></div>
  <div class="control-title">ДЛИТЕЛЬНОСТЬ СМЕНЫ</div>
  <div class="choice-grid">
-  <button class="choice active" data-group="duration" data-value="9" onclick="toggleChoice(this)">9 часов</button>
+  <button class="choice" data-group="duration" data-value="4" onclick="toggleChoice(this)">4 часа</button>
+  <button class="choice" data-group="duration" data-value="6" onclick="toggleChoice(this)">6 часов</button>
+  <button class="choice" data-group="duration" data-value="8" onclick="toggleChoice(this)">8 часов</button>
   <button class="choice active" data-group="duration" data-value="12" onclick="toggleChoice(this)">12 часов</button>
  </div>
  <div class="control-title">ВРЕМЯ СМЕНЫ</div>
@@ -102,18 +104,48 @@ button{cursor:pointer}
 <script>
 const tg=window.Telegram?.WebApp;
 if(tg){tg.ready();tg.expand();tg.setHeaderColor('#101014');tg.setBackgroundColor('#101014');}
+// Add the deployed HTTPS API address here after the server is launched.
+const API_BASE='';
 const processes=['Размещение','Подбор','Приемка','Упаковка','Сортировка крупного товара','Сортировка мелкого товара','Консолидация','Обработка проблемного товара','Производство непрофиль','Сортировка непрофиль','Погрузка и разгрузка','Инвентаризация','Возвраты','Подбор возвратов'];
-const defaults={processes:[...processes],durations:['9','12'],times:['day','night']};
+const defaults={processes:[...processes],durations:['12'],times:['day','night']};
 let settings;
-try{settings=JSON.parse(localStorage.getItem('ozlovilka_settings'))||defaults;}catch(e){settings={processes:[...processes],durations:['9','12'],times:['day','night']};}
-if(!settings||typeof settings!=='object')settings={processes:[...processes],durations:['9','12'],times:['day','night']};
+try{settings=JSON.parse(localStorage.getItem('ozlovilka_settings'))||defaults;}catch(e){settings={processes:[...processes],durations:['12'],times:['day','night']};}
+if(!settings||typeof settings!=='object')settings={processes:[...processes],durations:['12'],times:['day','night']};
 settings.processes=Array.isArray(settings.processes)?settings.processes.filter(x=>processes.includes(x)):[...processes];
-settings.durations=Array.isArray(settings.durations)?settings.durations.filter(x=>['9','12'].includes(x)):['9','12'];
+settings.durations=Array.isArray(settings.durations)?settings.durations.map(x=>String(x)==='9'?'12':String(x)).filter((x,i,a)=>['4','6','8','12'].includes(x)&&a.indexOf(x)===i):['12'];
 settings.times=Array.isArray(settings.times)?settings.times.filter(x=>['day','night'].includes(x)):['day','night'];
-if(!settings.durations.length)settings.durations=['9','12'];
+if(!settings.durations.length)settings.durations=['12'];
 if(!settings.times.length)settings.times=['day','night'];
 let hunting=false;
-function saveSettings(){localStorage.setItem('ozlovilka_settings',JSON.stringify(settings));updateSummary();}
+function saveSettings(){localStorage.setItem('ozlovilka_settings',JSON.stringify(settings));updateSummary();syncSettings();}
+function apiHeaders(){return {'Content-Type':'application/json','X-Telegram-Init-Data':tg?.initData||''};}
+async function apiRequest(path,options={}){
+ if(!API_BASE)throw new Error('API ещё не развёрнут');
+ const response=await fetch(API_BASE.replace(/\\/$/,'')+path,{...options,headers:{...apiHeaders(),...(options.headers||{})}});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok){const error=new Error(data.message||data.error||('HTTP '+response.status));error.status=response.status;error.data=data;throw error;}
+ return data;
+}
+let syncTimer;
+async function syncSettings(){
+ if(!API_BASE||!tg?.initData)return;
+ clearTimeout(syncTimer);syncTimer=setTimeout(async()=>{
+  try{await apiRequest('/api/v1/settings',{method:'PUT',body:JSON.stringify(settings)});addEvent('Настройки синхронизированы с сервером');}
+  catch(e){addEvent('Не удалось сохранить на сервере: '+e.message);}
+ },500);
+}
+async function loadServerState(){
+ if(!API_BASE){addEvent('Backend API пока не развёрнут; настройки хранятся на этом устройстве');return;}
+ if(!tg?.initData){addEvent('Открой Mini App через Telegram для авторизации');return;}
+ try{
+  const saved=await apiRequest('/api/v1/settings');
+  if(saved.settings){settings={...settings,...saved.settings};localStorage.setItem('ozlovilka_settings',JSON.stringify(settings));renderProcesses();renderChoices();updateSummary();}
+  const status=await apiRequest('/api/v1/status');
+  document.getElementById('status').textContent=status.backend==='online'?'● API ONLINE':'● OFFLINE';
+  document.getElementById('mode').textContent=status.worker==='not_configured'?'NO ENGINE':String(status.hunt||'READY').toUpperCase();
+  addEvent('Связь с backend установлена; движок Ozon Job: не подключён');
+ }catch(e){addEvent('Backend недоступен: '+e.message);}
+}
 function addEvent(message){
  const box=document.getElementById('events'),item=document.createElement('div'),dot=document.createElement('div'),content=document.createElement('div'),txt=document.createElement('div'),time=document.createElement('div');
  item.className='event';dot.className='dot';txt.className='event-text';txt.textContent=message;time.className='event-time';time.textContent=new Date().toLocaleTimeString('ru-RU');content.append(txt,time);item.append(dot,content);box.prepend(item);
@@ -135,19 +167,30 @@ function toggleChoice(button){
 }
 function renderChoices(){document.querySelectorAll('.choice').forEach(button=>{const key=button.dataset.group==='duration'?'durations':'times';button.classList.toggle('active',settings[key].includes(button.dataset.value));});}
 function updateSummary(){
- const duration=settings.durations.length===2?'9 и 12 часов':settings.durations[0]+' часов';
+ const duration=settings.durations.length===4?'4, 6, 8 и 12 часов':settings.durations.map(x=>x+' ч.').join(', ');
  const time=settings.times.length===2?'День и ночь':settings.times[0]==='day'?'День':'Ночь';
  document.getElementById('summary').innerHTML='Все доступные даты<br>'+time+' · '+duration+'<br>Очередь + горящие смены';
 }
-function toggleHunt(){
- if(!hunting&&settings.processes.length===0){addEvent('Выбери хотя бы один процесс перед запуском');return;}
- hunting=!hunting;
- const status=document.getElementById('status'),button=document.getElementById('huntButton'),mode=document.getElementById('mode');
- if(hunting){status.textContent='● ON';status.style.background='#193323';status.style.color='#71f59b';button.textContent='ОСТАНОВИТЬ ОХОТУ';button.classList.add('stop');mode.textContent='ARMED';addEvent('Настройки охоты активированы в интерфейсе');}
- else{status.textContent='● OFFLINE';status.style.background='#292932';status.style.color='#aaaab5';button.textContent='ВКЛЮЧИТЬ ОХОТУ';button.classList.remove('stop');mode.textContent='READY';addEvent('Охота остановлена');}
- if(tg)tg.HapticFeedback.impactOccurred('medium');
+async function toggleHunt(){
+ if(settings.processes.length===0){addEvent('Выбери хотя бы один процесс перед запуском');return;}
+ const button=document.getElementById('huntButton');
+ button.disabled=true;
+ try{
+  if(hunting){
+   await apiRequest('/api/v1/hunt/stop',{method:'POST'});
+   hunting=false;button.textContent='ВКЛЮЧИТЬ ОХОТУ';button.classList.remove('stop');
+   document.getElementById('mode').textContent='STOPPED';addEvent('Команда остановки принята сервером');
+  }else{
+   await apiRequest('/api/v1/hunt/start',{method:'POST'});
+   hunting=true;button.textContent='ОСТАНОВИТЬ ОХОТУ';button.classList.add('stop');
+   document.getElementById('mode').textContent='RUNNING';addEvent('Сервер подтвердил запуск охоты');
+  }
+ }catch(e){
+  if(e.status===409)addEvent('Охота не запущена: движок Ozon Job ещё не подключён');
+  else addEvent('Нет связи с backend: '+e.message);
+ }finally{button.disabled=false;if(tg)tg.HapticFeedback.impactOccurred('medium');}
 }
-renderProcesses();renderChoices();updateSummary();
+renderProcesses();renderChoices();updateSummary();loadServerState();
 </script>
 </body>
 </html>
