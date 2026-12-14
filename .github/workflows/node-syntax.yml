@@ -1,0 +1,32 @@
+name: Node syntax checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check backend and Android agent
+        run: |
+          node --check backend/server.js
+          node --check backend/android-worker/agent.js
+      - name: Check Mini App inline JavaScript
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("index.html").read_text()
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          if not scripts:
+              raise SystemExit("No inline application script found")
+          Path("/tmp/ozlovilka-inline.js").write_text("\n".join(scripts))
+          PY
+          node --check /tmp/ozlovilka-inline.js
